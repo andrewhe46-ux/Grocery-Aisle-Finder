@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wegmans Aisle Finder</title>
+<!-- iPhone "Add to Home Screen" web-app settings -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Aisle Finder">
+<meta name="theme-color" content="#0a7d3b">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1f232c; --line:#2a2f3a;
+    --text:#e9edf2; --muted:#9aa4b2; --accent:#0a7d3b; --accent2:#12a150;
+    --chip:#243042; --warn:#caa53d; --bad:#c8543f;
+    --radius:12px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f6f8; --panel:#ffffff; --panel2:#f0f2f5; --line:#e2e6ec;
+      --text:#1a1e26; --muted:#5b6573; --chip:#e7eef7; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 18px 60px}
+  h1{font-size:20px;margin:0 0 2px;display:flex;align-items:center;gap:8px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:16px}
+  label{font-weight:600;font-size:13px;display:block;margin-bottom:6px}
+  input[type=text],textarea,select{width:100%;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit}
+  textarea{min-height:140px;resize:vertical}
+  button{cursor:pointer;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;
+    background:var(--accent);color:#fff}
+  button:hover{background:var(--accent2)}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.ghost:hover{background:var(--panel2)}
+  button.small{padding:5px 9px;font-size:12px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .muted{color:var(--muted)}
+  .store-chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);
+    border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px}
+  .results-group{margin-top:14px}
+  .group-head{font-weight:700;font-size:13px;letter-spacing:.02em;text-transform:uppercase;
+    color:var(--muted);margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+  .item{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:8px}
+  .item:hover{background:var(--panel2)}
+  .badge{flex:0 0 auto;min-width:54px;text-align:center;font-weight:700;font-size:13px;
+    background:var(--accent);color:#fff;border-radius:6px;padding:4px 8px}
+  .badge.dept{background:#3a4a63}
+  .badge.ask{background:var(--warn);color:#1a1e26}
+  .badge.none{background:var(--bad)}
+  .item-main{flex:1;min-width:0}
+  .item-term{font-weight:600}
+  .item-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item-sub select{display:inline;width:auto;max-width:100%;padding:2px 6px;font-size:12px;margin-top:2px}
+  .editaisle{width:90px !important;display:inline;padding:4px 8px}
+  .rowbtns{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+  .rowbtns button{white-space:nowrap}
+  .hidden{display:none}
+  pre.copy{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;padding:12px;max-height:240px;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .toggle button{background:transparent;color:var(--text);border-radius:0;font-weight:600}
+  .toggle button.active{background:var(--accent);color:#fff}
+  .picklist{margin-top:8px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .pickitem{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+  .pickitem:last-child{border-bottom:0}
+  .pickitem:hover{background:var(--panel2)}
+  .pickitem b{font-weight:700}
+  .status{font-size:13px;color:var(--muted);min-height:18px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛒 Wegmans Aisle Finder</h1>
+  <p class="sub">Pick your store, paste your grocery list, and get it sorted by aisle — ready to copy into Apple Notes.
+    <br><span class="muted" style="font-size:11px">Build 2026-06-25 · iPhone-ready · up to 20 matches per item + “Search…” button</span></p>
+
+  <!-- STORE -->
+  <div class="card" id="storeCard">
+    <label>Your Wegmans</label>
+    <div id="storeSelected" class="row hidden">
+      <span class="store-chip" id="storeChip"></span>
+      <button class="ghost small" id="changeStore">Change store</button>
+    </div>
+    <div id="storePicker">
+      <input type="text" id="storeSearch" placeholder="Search by city, store name, or ZIP (e.g. Pittsford, Fairfax, 14618)" autocomplete="off">
+      <div class="picklist" id="storeList"></div>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="card">
+    <label for="list">Grocery list <span class="muted">(one item per line)</span></label>
+    <textarea id="list" placeholder="milk&#10;eggs&#10;cheerios&#10;ketchup&#10;bananas&#10;pasta sauce"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="lookup">Look up aisles</button>
+      <button class="ghost" id="clearList">Clear</button>
+      <div class="spacer"></div>
+      <span class="status" id="lookupStatus"></span>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="card hidden" id="resultsCard">
+    <div class="row">
+      <strong>Sorted by aisle</strong>
+      <div class="spacer"></div>
+      <button class="ghost small" id="clearCache" title="Forget saved aisles for this store and look up fresh">Reset saved aisles</button>
+    </div>
+    <div id="results"></div>
+  </div>
+
+  <!-- COPY -->
+  <div class="card hidden" id="copyCard">
+    <div class="row">
+      <label style="margin:0">Copy for Apple Notes</label>
+      <div class="spacer"></div>
+      <div class="toggle" id="fmtToggle">
+        <button data-fmt="checklist" class="active">Checklist</button>
+        <button data-fmt="grouped">Grouped</button>
+      </div>
+    </div>
+    <pre class="copy" id="copyPreview"></pre>
+    <div class="row">
+      <button id="copyBtn">Copy to clipboard</button>
+      <span class="status" id="copyStatus"></span>
+    </div>
+    <p class="note">Tip: in Apple Notes, paste into a new note, then select all and tap the checklist button to turn each line into a checkbox you can tick off as you shop.</p>
+  </div>
+
+  <p class="note">Aisle data comes live from Wegmans and is specific to your selected store. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
+</div>
+
+<script>
+//// ---- Embedded config -------------------------------------------------
+const ALGOLIA = {
+  host: "https://QGPPR19V8V-dsn.algolia.net",
+  appId: "QGPPR19V8V",
+  apiKey: "9a10b1401634e9a6e55161c3a60c200d",  // public search-only key from wegmans.com
+  index: "products_v2"
+};
+const STORES = [{"n":154,"name":"Norwalk","city":"Norwalk","st":"CT","zip":"06854"},{"n":143,"name":"Wisconsin Ave","city":"Washington","st":"DC","zip":"20016"},{"n":119,"name":"Wilmington","city":"Wilmington","st":"DE","zip":"19807"},{"n":59,"name":"Burlington","city":"Burlington","st":"MA","zip":"01803"},{"n":124,"name":"Chestnut Hill","city":"Chestnut Hill","st":"MA","zip":"02467"},{"n":134,"name":"Medford","city":"Medford","st":"MA","zip":"02155"},{"n":58,"name":"Northborough","city":"Northborough","st":"MA","zip":"01532"},{"n":57,"name":"Westwood","city":"Westwood","st":"MA","zip":"02090"},{"n":53,"name":"Bel Air","city":"Abingdon","st":"MD","zip":"21009"},{"n":47,"name":"Columbia","city":"Columbia","st":"MD","zip":"21045"},{"n":54,"name":"Frederick","city":"Frederick","st":"MD","zip":"21701"},{"n":60,"name":"Crofton","city":"Gambrills","st":"MD","zip":"21054"},{"n":56,"name":"Germantown","city":"Germantown","st":"MD","zip":"20876"},{"n":14,"name":"Hunt Valley","city":"Hunt Valley","st":"MD","zip":"21030"},{"n":40,"name":"Woodmore","city":"Lanham","st":"MD","zip":"20706"},{"n":125,"name":"Owings Mills","city":"Owings Mills","st":"MD","zip":"21117"},{"n":148,"name":"Rockville","city":"Rockville","st":"MD","zip":"20852"},{"n":140,"name":"Chapel Hill","city":"Chapel Hill","st":"NC","zip":"27514"},{"n":139,"name":"West Cary","city":"Morrisville","st":"NC","zip":"27560"},{"n":108,"name":"Raleigh","city":"Raleigh","st":"NC","zip":"27609"},{"n":145,"name":"Wake Forest","city":"Wake Forest","st":"NC","zip":"27587"},{"n":96,"name":"Bridgewater","city":"Bridgewater","st":"NJ","zip":"08807"},{"n":10,"name":"Cherry Hill","city":"Cherry Hill","st":"NJ","zip":"08002"},{"n":95,"name":"Manalapan","city":"Englishtown","st":"NJ","zip":"07726"},{"n":105,"name":"Montvale","city":"Montvale","st":"NJ","zip":"07645"},{"n":8,"name":"Mt. Laurel","city":"Mt. Laurel","st":"NJ","zip":"08054"},{"n":9,"name":"Ocean","city":"Ocean","st":"NJ","zip":"07712"},{"n":128,"name":"Hanover","city":"Parsippany","st":"NJ","zip":"07054"},{"n":93,"name":"Princeton","city":"Princeton","st":"NJ","zip":"08540"},{"n":32,"name":"Woodbridge","city":"Woodbridge","st":"NJ","zip":"07095"},{"n":82,"name":"Alberta Dr.","city":"Amherst","st":"NY","zip":"14226"},{"n":86,"name":"Niagara Falls Blvd.","city":"Amherst","st":"NY","zip":"14228"},{"n":38,"name":"Auburn","city":"Auburn","st":"NY","zip":"13021"},{"n":65,"name":"Brockport","city":"Brockport","st":"NY","zip":"14420"},{"n":111,"name":"Brooklyn","city":"Brooklyn","st":"NY","zip":"11205"},{"n":84,"name":"McKinley","city":"Buffalo","st":"NY","zip":"14219"},{"n":91,"name":"Amherst St","city":"Buffalo","st":"NY","zip":"14207"},{"n":11,"name":"Canandaigua","city":"Canandaigua","st":"NY","zip":"14424"},{"n":33,"name":"Cicero","city":"Cicero","st":"NY","zip":"13039"},{"n":51,"name":"Corning","city":"Corning","st":"NY","zip":"14830"},{"n":80,"name":"Dick Rd.","city":"Depew","st":"NY","zip":"14043"},{"n":87,"name":"Losson Rd.","city":"Depew","st":"NY","zip":"14043"},{"n":4,"name":"Fairport","city":"East Rochester","st":"NY","zip":"14445"},{"n":37,"name":"James St.","city":"East Syracuse","st":"NY","zip":"13057"},{"n":70,"name":"Elmira","city":"Elmira","st":"NY","zip":"14901"},{"n":24,"name":"Perinton","city":"Fairport","st":"NY","zip":"14450"},{"n":30,"name":"Dewitt","city":"Fayetteville","st":"NY","zip":"13066"},{"n":26,"name":"Geneseo","city":"Geneseo","st":"NY","zip":"14454"},{"n":74,"name":"Geneva","city":"Geneva","st":"NY","zip":"14456"},{"n":141,"name":"Harrison","city":"Harrison","st":"NY","zip":"10604"},{"n":17,"name":"Hornell","city":"Hornell","st":"NY","zip":"14843"},{"n":71,"name":"Ithaca","city":"Ithaca","st":"NY","zip":"14850"},{"n":88,"name":"Jamestown","city":"Jamestown","st":"NY","zip":"14701"},{"n":73,"name":"Johnson City","city":"Johnson City","st":"NY","zip":"13790"},{"n":157,"name":"Lake Grove","city":"Lake Grove","st":"NY","zip":"11755"},{"n":1,"name":"John Glenn","city":"Liverpool","st":"NY","zip":"13090"},{"n":34,"name":"Taft Rd.","city":"Liverpool","st":"NY","zip":"13088"},{"n":35,"name":"Great Northern","city":"Liverpool","st":"NY","zip":"13090"},{"n":156,"name":"Astor Place","city":"New York","st":"NY","zip":"10003"},{"n":6,"name":"Newark","city":"Newark","st":"NY","zip":"14513"},{"n":92,"name":"Military Rd.","city":"Niagara Falls","st":"NY","zip":"14304"},{"n":63,"name":"Penfield","city":"Penfield","st":"NY","zip":"14526"},{"n":12,"name":"Ridgemont","city":"Rochester","st":"NY","zip":"14626"},{"n":13,"name":"Lyell Ave.","city":"Rochester","st":"NY","zip":"14606"},{"n":18,"name":"East Ave.","city":"Rochester","st":"NY","zip":"14610"},{"n":19,"name":"Ridge-Culver","city":"Rochester","st":"NY","zip":"14622"},{"n":20,"name":"Mt. Read","city":"Rochester","st":"NY","zip":"14616"},{"n":22,"name":"Calkins Rd.","city":"Rochester","st":"NY","zip":"14623"},{"n":25,"name":"Pittsford","city":"Rochester","st":"NY","zip":"14618"},{"n":62,"name":"Marketplace","city":"Rochester","st":"NY","zip":"14623"},{"n":64,"name":"Latta Rd.","city":"Rochester","st":"NY","zip":"14612"},{"n":67,"name":"Irondequoit","city":"Rochester","st":"NY","zip":"14617"},{"n":68,"name":"Chili Paul","city":"Rochester","st":"NY","zip":"14624"},{"n":31,"name":"Onondaga","city":"Syracuse","st":"NY","zip":"13219"},{"n":39,"name":"Fairmount","city":"Syracuse","st":"NY","zip":"13219"},{"n":3,"name":"Eastway","city":"Webster","st":"NY","zip":"14580"},{"n":66,"name":"Holt Rd.","city":"Webster","st":"NY","zip":"14580"},{"n":89,"name":"West Seneca","city":"West Seneca","st":"NY","zip":"14224"},{"n":83,"name":"Sheridan Dr.","city":"Williamsville","st":"NY","zip":"14221"},{"n":90,"name":"Transit Rd.","city":"Williamsville","st":"NY","zip":"14221"},{"n":79,"name":"Allentown","city":"Allentown","st":"PA","zip":"18104"},{"n":97,"name":"Bethlehem","city":"Bethlehem","st":"PA","zip":"18017"},{"n":43,"name":"Collegeville","city":"Collegeville","st":"PA","zip":"19426"},{"n":50,"name":"Downingtown","city":"Downingtown","st":"PA","zip":"19335"},{"n":94,"name":"Nazareth","city":"Easton","st":"PA","zip":"18045"},{"n":69,"name":"Erie West","city":"Erie","st":"PA","zip":"16506"},{"n":75,"name":"Erie Peach St.","city":"Erie","st":"PA","zip":"16509"},{"n":126,"name":"Concordville","city":"Glen Mills","st":"PA","zip":"19342"},{"n":48,"name":"King of Prussia","city":"King of Prussia","st":"PA","zip":"19406"},{"n":135,"name":"Lancaster","city":"Lancaster","st":"PA","zip":"17601"},{"n":46,"name":"Malvern","city":"Malvern","st":"PA","zip":"19355"},{"n":45,"name":"Harrisburg","city":"Mechanicsburg","st":"PA","zip":"17050"},{"n":104,"name":"Montgomeryville","city":"North Wales","st":"PA","zip":"19454"},{"n":76,"name":"Scranton","city":"Scranton","st":"PA","zip":"18508"},{"n":98,"name":"State College","city":"State College","st":"PA","zip":"16803"},{"n":36,"name":"Warrington","city":"Warrington","st":"PA","zip":"18976"},{"n":77,"name":"Wilkes-Barre","city":"Wilkes-Barre","st":"PA","zip":"18702"},{"n":78,"name":"Williamsport","city":"Williamsport","st":"PA","zip":"17701"},{"n":152,"name":"Yardley","city":"Yardley","st":"PA","zip":"19067"},{"n":49,"name":"Alexandria","city":"Alexandria","st":"VA","zip":"22315"},{"n":142,"name":"Carlyle","city":"Alexandria","st":"VA","zip":"22314"},{"n":133,"name":"Chantilly","city":"Chantilly","st":"VA","zip":"20151"},{"n":127,"name":"Charlottesville","city":"Charlottesville","st":"VA","zip":"22902"},{"n":16,"name":"Fairfax","city":"Fairfax","st":"VA","zip":"22030"},{"n":41,"name":"Fredericksburg","city":"Fredericksburg","st":"VA","zip":"22401"},{"n":42,"name":"Lake Manassas","city":"Gainesville","st":"VA","zip":"20155"},{"n":130,"name":"Short Pump","city":"Henrico","st":"VA","zip":"23233"},{"n":44,"name":"Leesburg","city":"Leesburg","st":"VA","zip":"20175"},{"n":129,"name":"Midlothian","city":"Midlothian","st":"VA","zip":"23113"},{"n":146,"name":"Reston","city":"Reston","st":"VA","zip":"20191"},{"n":7,"name":"Dulles","city":"Sterling","st":"VA","zip":"20166"},{"n":115,"name":"Tysons","city":"Tysons","st":"VA","zip":"22102"},{"n":120,"name":"Virginia Beach","city":"Virginia Beach","st":"VA","zip":"23462"},{"n":55,"name":"Potomac","city":"Woodbridge","st":"VA","zip":"22191"}];
+
+//// ---- State -----------------------------------------------------------
+const LS_STORE = "waf_store";
+const LS_CACHE = "waf_cache";       // { "<storeN>::<term>": {ail,sd,scn,shf,product,objectID,manual} }
+let store = null;
+let cache = loadJSON(LS_CACHE, {});
+let lastResults = [];               // array of result objects for current lookup
+let copyFmt = "checklist";
+
+function loadJSON(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+const $ = s => document.querySelector(s);
+
+//// ---- Store picker ----------------------------------------------------
+function renderStoreList(q){
+  q = (q||"").trim().toLowerCase();
+  let list = STORES;
+  if(q){
+    list = STORES.filter(s =>
+      (s.name+" "+s.city+" "+s.st+" "+s.zip).toLowerCase().includes(q));
+  }
+  list = list.slice(0, 30);
+  const el = $("#storeList");
+  el.innerHTML = list.map(s =>
+    `<div class="pickitem" data-n="${s.n}"><b>${esc(s.name)}</b> — ${esc(s.city)}, ${s.st} <span class="muted">${s.zip}</span></div>`
+  ).join("") || `<div class="pickitem muted">No stores match "${esc(q)}"</div>`;
+}
+function selectStore(n){
+  store = STORES.find(s => s.n === n);
+  if(!store) return;
+  saveJSON(LS_STORE, store);
+  $("#storeChip").textContent = `${store.name} — ${store.city}, ${store.st}`;
+  $("#storeSelected").classList.remove("hidden");
+  $("#storePicker").classList.add("hidden");
+  // re-run if we already have a list typed/looked up
+  if(lastResults.length) doLookup();
+}
+function showPicker(){
+  $("#storeSelected").classList.add("hidden");
+  $("#storePicker").classList.remove("hidden");
+  $("#storeSearch").value = "";
+  renderStoreList("");
+  $("#storeSearch").focus();
+}
+
+//// ---- Lookup ----------------------------------------------------------
+function normalize(t){ return t.trim().toLowerCase().replace(/\s+/g," "); }
+// strip leading quantity/units to improve search relevance ("2 lbs apples" -> "apples")
+function searchTermOf(raw){
+  let t = raw.trim();
+  t = t.replace(/^\s*\d+(\.\d+)?\s*(x|lbs?|lb|oz|ct|count|pack|pk|gal|gallons?|dozen|bunch|bag|box|cans?|bottles?|pkg|pkgs)?\b\.?\s*/i, "");
+  t = t.replace(/^\s*(a|an|some|few)\s+/i, "");
+  return t.trim() || raw.trim();
+}
+
+async function algoliaSearch(term, hitsPerPage){
+  const params = {
+    query: term,
+    hitsPerPage: hitsPerPage || 12,
+    attributesToRetrieve: ["objectID","productName","planogram","availableStores","soldAtStores","packSize"]
+  };
+  // No custom headers + text/plain body => simple CORS request, no preflight.
+  const url = `${ALGOLIA.host}/1/indexes/${ALGOLIA.index}/query`
+    + `?x-algolia-application-id=${ALGOLIA.appId}&x-algolia-api-key=${ALGOLIA.apiKey}`;
+  const res = await fetch(url, { method:"POST", body: JSON.stringify(params) });
+  if(!res.ok) throw new Error("HTTP "+res.status);
+  const data = await res.json();
+  return data.hits || [];
+}
+
+function locFor(hit, n){
+  const pg = hit && hit.planogram ? hit.planogram[String(n)] : null;
+  if(!pg || !pg.ail) return null;
+  return { ail: String(pg.ail), sd: pg.sd||"", scn: pg.scn||"", shf: pg.shf||"" };
+}
+function availableAt(hit, n){
+  const a = hit.availableStores || hit.soldAtStores || [];
+  return a.includes(n);
+}
+// choose the best candidate for this store: prefer Algolia's top hit that's
+// actually carried at the selected store. (Don't bias by aisle type — that
+// wrongly demotes produce/dairy staples below oddly-specific packaged items.)
+function pickHit(hits, n){
+  if(!hits.length) return null;
+  const avail = hits.filter(h => availableAt(h,n));
+  return avail[0] || hits[0];
+}
+
+async function doLookup(){
+  if(!store){ showPicker(); return; }
+  const raw = $("#list").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!raw.length){ $("#lookupStatus").textContent = "Add some items first."; return; }
+
+  $("#lookupStatus").textContent = "Looking up aisles…";
+  $("#lookup").disabled = true;
+  const results = [];
+  let done = 0;
+  for(const rawItem of raw){
+    const term = normalize(rawItem);
+    const key = store.n + "::" + term;
+    let entry = cache[key];
+    if(!entry){
+      try{
+        const hits = await algoliaSearch(searchTermOf(rawItem), 20);
+        const pick = pickHit(hits, store.n);
+        entry = {
+          hits: hits.map(h => ({ objectID:h.objectID, productName:h.productName, loc:locFor(h,store.n) })),
+          product: pick ? pick.productName : null,
+          objectID: pick ? pick.objectID : null,
+          loc: pick ? locFor(pick, store.n) : null,
+          manual: false
+        };
+        cache[key] = entry;
+      }catch(err){
+        entry = { error: String(err.message||err), hits:[], loc:null };
+      }
+    }
+    results.push({ raw: rawItem, term, key, ...entry });
+    done++;
+    $("#lookupStatus").textContent = `Looking up aisles… ${done}/${raw.length}`;
+  }
+  saveJSON(LS_CACHE, cache);
+  lastResults = results;
+  $("#lookup").disabled = false;
+  $("#lookupStatus").textContent = `Done — ${raw.length} item${raw.length>1?"s":""}.`;
+  renderResults();
+  renderCopy();
+}
+
+//// ---- Grouping / sorting ----------------------------------------------
+function classify(loc){
+  if(!loc || !loc.ail) return { cls:"none", group:"Not found / no location", sort:[9,0,""] };
+  const ail = loc.ail.trim();
+  if(/see store associate/i.test(ail)) return { cls:"ask", group:"Ask in store", sort:[8,0,ail] };
+  const m = ail.match(/^(\d+)\s*([a-z]?)/i);
+  if(m){
+    return { cls:"aisle", group:"Aisle "+ail, sort:[1, parseInt(m[1],10), (m[2]||"").toUpperCase()] };
+  }
+  // a named department (Produce, Dairy, Bakery, Deli, etc.)
+  return { cls:"dept", group:ail, sort:[5, 0, ail.toLowerCase()] };
+}
+function groupResults(){
+  // attach classification
+  const items = lastResults.map(r => {
+    const c = classify(r.loc);                      // r.loc already reflects current pick/override
+    return { ...r, _c:c };
+  });
+  // bucket by group label
+  const map = new Map();
+  for(const it of items){
+    const g = it._c.group;
+    if(!map.has(g)) map.set(g, { label:g, cls:it._c.cls, sort:it._c.sort, items:[] });
+    map.get(g).items.push(it);
+  }
+  const groups = [...map.values()];
+  groups.sort((a,b)=>{
+    for(let i=0;i<3;i++){
+      const x=a.sort[i], y=b.sort[i];
+      if(x<y) return -1; if(x>y) return 1;
+    }
+    return 0;
+  });
+  return groups;
+}
+
+//// ---- Render ----------------------------------------------------------
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function aisleBadge(c, loc){
+  if(c.cls==="aisle") return `Aisle ${esc(loc.ail)}`;
+  if(c.cls==="dept")  return esc(loc.ail);
+  if(c.cls==="ask")   return "Ask";
+  return "—";
+}
+function detailLine(r){
+  const loc = r.loc;
+  let parts = [];
+  if(r.product) parts.push(esc(r.product));
+  if(loc && (loc.sd||loc.scn||loc.shf)){
+    let d=[];
+    if(loc.sd) d.push("side "+esc(loc.sd));
+    if(loc.scn) d.push("sec "+esc(loc.scn));
+    if(loc.shf) d.push("shelf "+esc(loc.shf));
+    if(d.length) parts.push(d.join(", "));
+  }
+  if(r.error) parts.push('<span style="color:var(--bad)">lookup failed: '+esc(r.error)+"</span>");
+  return parts.join(" · ");
+}
+function renderResults(){
+  const groups = groupResults();
+  const host = $("#results");
+  host.innerHTML = "";
+  for(const g of groups){
+    const gd = document.createElement("div");
+    gd.className = "results-group";
+    gd.innerHTML = `<div class="group-head">${esc(g.label)}</div>`;
+    for(const r of g.items){
+      const c = r._c;
+      const row = document.createElement("div");
+      row.className = "item";
+      const badgeCls = c.cls==="aisle"?"":(c.cls==="dept"?"dept":(c.cls==="ask"?"ask":"none"));
+      // candidate match dropdown (only if we have alternatives)
+      let matchSel = "";
+      if(r.hits && r.hits.length>1){
+        matchSel = `<select data-key="${esc(r.key)}" class="matchSel" title="Pick the right product">`+
+          r.hits.map(h=>{
+            const seld = (h.objectID===r.objectID)?" selected":"";
+            return `<option value="${esc(h.objectID)}"${seld}>${esc(h.productName)} — ${esc(optLabel(h.loc))}</option>`;
+          }).join("")+`</select>`;
+      }
+      row.innerHTML =
+        `<span class="badge ${badgeCls}">${aisleBadge(c, r.loc)}</span>`+
+        `<div class="item-main">`+
+          `<div class="item-term">${esc(r.raw)}</div>`+
+          `<div class="item-sub">${detailLine(r) || (r.product?"":"no match found")}</div>`+
+          (matchSel?`<div class="item-sub">${matchSel}</div>`:"")+
+        `</div>`+
+        `<div class="rowbtns">`+
+          `<button class="ghost small searchBtn" data-key="${esc(r.key)}" title="Search Wegmans for a different product">Search…</button>`+
+          `<button class="ghost small editBtn" data-key="${esc(r.key)}" title="Type the aisle by hand">Set aisle</button>`+
+        `</div>`;
+      gd.appendChild(row);
+    }
+    host.appendChild(gd);
+  }
+  $("#resultsCard").classList.remove("hidden");
+  // wire row controls
+  host.querySelectorAll(".matchSel").forEach(sel=>{
+    sel.addEventListener("change", e=>onPickMatch(e.target.dataset.key, e.target.value));
+  });
+  host.querySelectorAll(".searchBtn").forEach(b=>{
+    b.addEventListener("click", e=>onSearchProduct(e.target.dataset.key));
+  });
+  host.querySelectorAll(".editBtn").forEach(b=>{
+    b.addEventListener("click", e=>onEditAisle(e.target.dataset.key, e.target));
+  });
+}
+// short label for a candidate's location, used in the match dropdown
+function optLabel(loc){
+  if(!loc || !loc.ail) return "no aisle";
+  return /\d/.test(loc.ail) ? ("Aisle "+loc.ail) : loc.ail;
+}
+// re-search Wegmans for this row with a more specific term (e.g. "chocolate
+// morsels" instead of "chocolate chips"), then repopulate its candidate list.
+async function onSearchProduct(key){
+  const r = lastResults.find(x=>x.key===key);
+  if(!r || !store) return;
+  const q = prompt(
+    `Search Wegmans for "${r.raw}".\nTry a more specific name — e.g. "chocolate morsels", "creamy peanut butter":`,
+    r.raw);
+  if(q===null) return;
+  const term = q.trim();
+  if(!term) return;
+  $("#lookupStatus").textContent = `Searching "${term}"…`;
+  try{
+    const hits = await algoliaSearch(term, 16);
+    const mapped = hits.map(h => ({ objectID:h.objectID, productName:h.productName, loc:locFor(h,store.n) }));
+    const pick = pickHit(hits, store.n);
+    r.hits = mapped;
+    r.product = pick ? pick.productName : null;
+    r.objectID = pick ? pick.objectID : null;
+    r.loc = pick ? locFor(pick, store.n) : null;
+    r.manual = false;
+    cache[r.key] = { hits:r.hits, product:r.product, objectID:r.objectID, loc:r.loc, manual:false };
+    saveJSON(LS_CACHE, cache);
+    $("#lookupStatus").textContent = mapped.length ? `Found ${mapped.length} match${mapped.length>1?"es":""} for "${term}".` : `No matches for "${term}".`;
+    renderResults(); renderCopy();
+  }catch(err){
+    $("#lookupStatus").textContent = "Search failed: " + (err.message||err);
+  }
+}
+function onPickMatch(key, objectID){
+  const r = lastResults.find(x=>x.key===key);
+  if(!r) return;
+  const h = r.hits.find(x=>x.objectID===objectID);
+  if(!h) return;
+  r.product = h.productName; r.objectID = h.objectID; r.loc = h.loc; r.manual = false;
+  cache[key] = { hits:r.hits, product:r.product, objectID:r.objectID, loc:r.loc, manual:false };
+  saveJSON(LS_CACHE, cache);
+  renderResults(); renderCopy();
+}
+function onEditAisle(key, btn){
+  const r = lastResults.find(x=>x.key===key);
+  if(!r) return;
+  const cur = r.loc ? r.loc.ail : "";
+  const val = prompt(`Aisle for "${r.raw}" at ${store.name}?\n(e.g. 11A, or a department like Produce)`, cur);
+  if(val===null) return;
+  const v = val.trim();
+  r.loc = v ? { ail:v, sd:"", scn:"", shf:"" } : null;
+  r.manual = true;
+  cache[key] = { hits:r.hits||[], product:r.product||null, objectID:r.objectID||null, loc:r.loc, manual:true };
+  saveJSON(LS_CACHE, cache);
+  renderResults(); renderCopy();
+}
+
+//// ---- Copy text -------------------------------------------------------
+function buildCopy(fmt){
+  const groups = groupResults();
+  const header = `Wegmans ${store.name} (${store.city}, ${store.st})`;
+  if(fmt==="grouped"){
+    let lines = [header, ""];
+    for(const g of groups){
+      const names = g.items.map(it=>it.raw).join(", ");
+      lines.push(`${g.label}: ${names}`);
+    }
+    return lines.join("\n");
+  }
+  // checklist: one item per line, in aisle order
+  let lines = [header];
+  for(const g of groups){
+    for(const it of g.items){
+      const tag = g.cls==="aisle" ? g.label.replace(/^Aisle\s*/,"Aisle ")
+                : g.cls==="none" ? "not found"
+                : g.label;
+      lines.push(`${it.raw} (${tag})`);
+    }
+  }
+  return lines.join("\n");
+}
+function renderCopy(){
+  if(!lastResults.length){ $("#copyCard").classList.add("hidden"); return; }
+  $("#copyPreview").textContent = buildCopy(copyFmt);
+  $("#copyCard").classList.remove("hidden");
+}
+
+//// ---- Wire up ---------------------------------------------------------
+$("#storeSearch").addEventListener("input", e=>renderStoreList(e.target.value));
+$("#storeList").addEventListener("click", e=>{
+  const it = e.target.closest(".pickitem"); if(!it || !it.dataset.n) return;
+  selectStore(parseInt(it.dataset.n,10));
+});
+$("#changeStore").addEventListener("click", showPicker);
+$("#lookup").addEventListener("click", doLookup);
+$("#clearList").addEventListener("click", ()=>{ $("#list").value=""; $("#list").focus(); });
+$("#clearCache").addEventListener("click", ()=>{
+  if(!store) return;
+  if(!confirm("Forget saved aisles for "+store.name+" and look up fresh?")) return;
+  const pref = store.n+"::";
+  for(const k of Object.keys(cache)) if(k.startsWith(pref)) delete cache[k];
+  saveJSON(LS_CACHE, cache);
+  doLookup();
+});
+$("#copyBtn").addEventListener("click", async ()=>{
+  const text = buildCopy(copyFmt);
+  let ok = false;
+  try{ await navigator.clipboard.writeText(text); ok = true; }catch(e){}
+  if(!ok){
+    // legacy fallback (works without the async clipboard permission)
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.top = "-1000px";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try{ ok = document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+  }
+  if(ok){
+    $("#copyStatus").textContent = "Copied! Paste into Apple Notes.";
+  }else{
+    const r = document.createRange(); r.selectNodeContents($("#copyPreview"));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    $("#copyStatus").textContent = "Press Ctrl+C to copy the selected text.";
+  }
+  setTimeout(()=>$("#copyStatus").textContent="", 5000);
+});
+$("#fmtToggle").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-fmt]"); if(!b) return;
+  copyFmt = b.dataset.fmt;
+  $("#fmtToggle").querySelectorAll("button").forEach(x=>x.classList.toggle("active", x===b));
+  renderCopy();
+});
+
+//// ---- Init ------------------------------------------------------------
+(function init(){
+  renderStoreList("");
+  const saved = loadJSON(LS_STORE, null);
+  if(saved && saved.n){ selectStore(saved.n); } else { showPicker(); }
+})();
+</script>
+</body>
+</html>
