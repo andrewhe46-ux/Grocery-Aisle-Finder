@@ -227,13 +227,21 @@ function availableAt(hit, n){
   const a = hit.availableStores || hit.soldAtStores || [];
   return a.includes(n);
 }
+// products in the Prepared Foods department (hot bar, sushi, deli salads, etc.)
+// are grab-and-go, not aisle items — don't auto-match the list to them.
+function isPrepared(loc){
+  return !!(loc && loc.ail && /prepared\s*foods/i.test(loc.ail));
+}
 // choose the best candidate for this store: prefer Algolia's top hit that's
-// actually carried at the selected store. (Don't bias by aisle type — that
-// wrongly demotes produce/dairy staples below oddly-specific packaged items.)
+// actually carried at the selected store, skipping Prepared Foods unless it's
+// the only thing available. (Don't otherwise bias by aisle type — that wrongly
+// demotes produce/dairy staples below oddly-specific packaged items.)
 function pickHit(hits, n){
   if(!hits.length) return null;
   const avail = hits.filter(h => availableAt(h,n));
-  return avail[0] || hits[0];
+  const pool = avail.length ? avail : hits;
+  const notPrep = pool.filter(h => !isPrepared(locFor(h,n)));
+  return notPrep[0] || pool[0];
 }
 
 async function doLookup(){
@@ -287,6 +295,9 @@ function classify(loc){
     return { cls:"aisle", group:"Aisle "+ail, sort:[1, parseInt(m[1],10), (m[2]||"").toUpperCase()] };
   }
   // a named department (Produce, Dairy, Bakery, Deli, etc.)
+  // start the list with Produce, then Deli, then Meat; other departments follow the aisles.
+  const lead = ["produce","deli","meat"].findIndex(k => new RegExp("\\b"+k).test(ail.toLowerCase()));
+  if(lead >= 0) return { cls:"dept", group:ail, sort:[0, lead, ail.toLowerCase()] };
   return { cls:"dept", group:ail, sort:[5, 0, ail.toLowerCase()] };
 }
 function groupResults(){
