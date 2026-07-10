@@ -1,7 +1,8 @@
 # Wegmans Aisle Finder
 
-A single, zero-install web page that takes your grocery list and sorts it by **aisle
-number at your Wegmans**, then gives you copy-ready text to paste into **Apple Notes**.
+A single, zero-install web page that takes your grocery list and sorts it into the
+**order you'll walk your Wegmans** — using the store's own map — then gives you
+copy-ready text to paste into **Apple Notes**.
 
 No accounts, no server, no installs — it's one HTML file (`index.html`).
 
@@ -12,8 +13,12 @@ No accounts, no server, no installs — it's one HTML file (`index.html`).
 2. **Pick your store** — search by city, store name, or ZIP (e.g. `Pittsford`, `Fairfax`,
    `14618`) and click it. It's remembered for next time.
 3. **Paste your grocery list**, one item per line, and click **Look up aisles**.
-4. Items appear **grouped and sorted by aisle**. Perishables show their department
-   (Produce, Dairy, Bakery, Meat, etc.) instead of a numbered aisle.
+4. Items appear **grouped and sorted in walking order** — the sequence you'd
+   naturally walk your store (entrance → produce → the perimeter departments →
+   the numbered aisles → registers), taken from that store's own map. Perishables
+   show their department (Produce, Dairy, Bakery, Meat, etc.) instead of a
+   numbered aisle. Prefer plain numeric order? Flip the **Walking route / Aisle
+   number** toggle above the results.
 5. Click **Copy to clipboard**, then paste into a new note in Apple Notes.
    - **Checklist** format = one item per line in aisle order — in Notes, select all and
      tap the checklist button to turn each line into a checkbox to tick off as you shop.
@@ -69,6 +74,14 @@ The page calls Wegmans' live product search (Algolia) directly from your browser
 the per-store `planogram` data, which contains the aisle/side/section/shelf for each product
 at each store. Everything (the 114-store directory and the search keys) is baked into the
 single HTML file.
+
+**Walking-route order** comes from Wegmans' store API (`https://www.wegmans.com/api/stores`),
+which publishes an `aislePositionMapping` for every store: a mapping from each aisle or
+department label to its position along that store's walking route. It's genuinely per-store
+(107 distinct layouts across the 114 stores), and its labels match the planogram's aisle
+labels exactly. The page fetches it when you pick a store, caches it in `localStorage`, and
+refreshes it weekly (or when you hit **Reset saved aisles**). If the fetch ever fails, the
+list quietly falls back to aisle-number order.
 
 Because this rides on Wegmans' own public website data rather than an official API, two
 things could change over time:

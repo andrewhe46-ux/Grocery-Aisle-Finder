@@ -80,8 +80,8 @@
 <body>
 <div class="wrap">
   <h1>🛒 Wegmans Aisle Finder</h1>
-  <p class="sub">Pick your store, paste your grocery list, and get it sorted by aisle — ready to copy into Apple Notes.
-    <br><span class="muted" style="font-size:11px">Build 2026-06-25 · iPhone-ready · up to 20 matches per item + “Search…” button</span></p>
+  <p class="sub">Pick your store, paste your grocery list, and get it sorted in the order you'll walk the store — ready to copy into Apple Notes.
+    <br><span class="muted" style="font-size:11px">Build 2026-07-10 · iPhone-ready · sorts by your store's walking route (from the Wegmans store map)</span></p>
 
   <!-- STORE -->
   <div class="card" id="storeCard">
@@ -111,10 +111,14 @@
   <!-- RESULTS -->
   <div class="card hidden" id="resultsCard">
     <div class="row">
-      <strong>Sorted by aisle</strong>
+      <div class="toggle" id="orderToggle" title="Sort by your store's walking route, or by plain aisle number">
+        <button data-ord="route" class="active">Walking route</button>
+        <button data-ord="number">Aisle number</button>
+      </div>
       <div class="spacer"></div>
       <button class="ghost small" id="clearCache" title="Forget saved aisles for this store and look up fresh">Reset saved aisles</button>
     </div>
+    <div class="status" id="routeStatus" style="margin-top:6px"></div>
     <div id="results"></div>
   </div>
 
@@ -136,7 +140,7 @@
     <p class="note">Tip: in Apple Notes, paste into a new note, then select all and tap the checklist button to turn each line into a checkbox you can tick off as you shop.</p>
   </div>
 
-  <p class="note">Aisle data comes live from Wegmans and is specific to your selected store. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
+  <p class="note">Aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
 </div>
 
 <script>
@@ -152,10 +156,16 @@ const STORES = [{"n":154,"name":"Norwalk","city":"Norwalk","st":"CT","zip":"0685
 //// ---- State -----------------------------------------------------------
 const LS_STORE = "waf_store";
 const LS_CACHE = "waf_cache";       // { "<storeN>::<term>": {ail,sd,scn,shf,product,objectID,manual} }
+const LS_MAP   = "waf_aislemap";    // { "<storeN>": { map:{label:position}, ts:ms } }
+const LS_ORD   = "waf_ordermode";   // "route" | "number"
+const MAP_TTL  = 7*24*3600*1000;    // refresh a store's walk order weekly
 let store = null;
 let cache = loadJSON(LS_CACHE, {});
 let lastResults = [];               // array of result objects for current lookup
 let copyFmt = "checklist";
+let orderMode = loadJSON(LS_ORD, "route");
+let aisleMap = null;                // selected store's aislePositionMapping (label -> walk position)
+let mapState = "none";              // none | loading | ok | fail
 
 function loadJSON(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
 function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -182,6 +192,7 @@ function selectStore(n){
   $("#storeChip").textContent = `${store.name} — ${store.city}, ${store.st}`;
   $("#storeSelected").classList.remove("hidden");
   $("#storePicker").classList.add("hidden");
+  loadAisleMap(store.n);
   // re-run if we already have a list typed/looked up
   if(lastResults.length) doLookup();
 }
@@ -191,6 +202,69 @@ function showPicker(){
   $("#storeSearch").value = "";
   renderStoreList("");
   $("#storeSearch").focus();
+}
+
+//// ---- Store walk order (aislePositionMapping) ---------------------------
+// Wegmans' store API publishes, per store, a mapping from every aisle/department
+// label to its position along the store's walking route (entrance -> produce ->
+// perimeter departments -> numbered aisles -> registers). The labels match the
+// planogram "ail" values exactly, so we can sort the list in true walk order.
+async function loadAisleMap(n){
+  const all = loadJSON(LS_MAP, {});
+  const hit = all[n];
+  aisleMap = hit ? hit.map : null;
+  mapState = aisleMap ? "ok" : "loading";
+  updateOrderUI();
+  if(hit && (Date.now() - hit.ts) < MAP_TTL) return;   // fresh enough
+  try{
+    const res = await fetch("https://www.wegmans.com/api/stores");
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const stores = await res.json();
+    const s = stores.find(x => x.storeNumber === n);
+    const map = s && s.aislePositionMapping ? JSON.parse(s.aislePositionMapping) : null;
+    if(!map) throw new Error("no map for store "+n);
+    all[n] = { map, ts: Date.now() };
+    saveJSON(LS_MAP, all);
+    if(store && store.n === n){
+      aisleMap = map; mapState = "ok";
+      updateOrderUI();
+      if(lastResults.length){ renderResults(); renderCopy(); }
+    }
+  }catch(e){
+    // keep a stale map if we had one; otherwise fall back to aisle-number sort
+    if(store && store.n === n && !aisleMap){ mapState = "fail"; updateOrderUI(); }
+  }
+}
+// walk position for an aisle label; tolerates hand-typed aisles like "4b" -> "04B"
+function mapPos(ail){
+  if(!aisleMap) return null;
+  if(ail in aisleMap) return aisleMap[ail];
+  const t = ail.replace(/\s+/g," ").trim();
+  if(t in aisleMap) return aisleMap[t];
+  const m = t.match(/^(\d{1,2})\s*([a-z]?)$/i);
+  if(m){
+    const norm = m[1].padStart(2,"0") + (m[2]||"").toUpperCase();
+    if(norm in aisleMap) return aisleMap[norm];
+  }
+  const low = t.toLowerCase();
+  for(const k in aisleMap) if(k.toLowerCase() === low) return aisleMap[k];
+  return null;
+}
+function updateOrderUI(){
+  $("#orderToggle").querySelectorAll("button").forEach(b =>
+    b.classList.toggle("active", b.dataset.ord === orderMode));
+  const el = $("#routeStatus");
+  if(orderMode === "number"){
+    el.textContent = "Sorted by aisle number (departments first).";
+  }else if(mapState === "ok"){
+    el.textContent = `Sorted in walking order from the Wegmans store map for ${store ? store.name : "your store"}.`;
+  }else if(mapState === "loading"){
+    el.textContent = "Loading your store's walking route…";
+  }else if(mapState === "fail"){
+    el.textContent = "Couldn't load the store map — sorted by aisle number instead.";
+  }else{
+    el.textContent = "";
+  }
 }
 
 //// ---- Lookup ----------------------------------------------------------
@@ -291,14 +365,25 @@ function classify(loc){
   const ail = loc.ail.trim();
   if(/see store associate/i.test(ail)) return { cls:"ask", group:"Ask in store", sort:[8,0,ail] };
   const m = ail.match(/^(\d+)\s*([a-z]?)/i);
+  const cls = m ? "aisle" : "dept";
+  const group = m ? "Aisle "+ail : ail;
+  // walking-route order: sort by the store map's position for this label.
+  // anything the map doesn't know falls through to the aisle-number placement below.
+  if(orderMode === "route" && aisleMap){
+    const pos = mapPos(ail);
+    if(pos != null) return { cls, group, sort:[1, pos, ail.toLowerCase()] };
+    if(m) return { cls, group, sort:[2, parseInt(m[1],10), (m[2]||"").toUpperCase()] };
+    return { cls, group, sort:[5, 0, ail.toLowerCase()] };
+  }
+  // aisle-number order (also the fallback when no store map is available)
   if(m){
-    return { cls:"aisle", group:"Aisle "+ail, sort:[1, parseInt(m[1],10), (m[2]||"").toUpperCase()] };
+    return { cls:"aisle", group, sort:[1, parseInt(m[1],10), (m[2]||"").toUpperCase()] };
   }
   // a named department (Produce, Dairy, Bakery, Deli, etc.)
   // start the list with Produce, then Deli, then Meat; other departments follow the aisles.
   const lead = ["produce","deli","meat"].findIndex(k => new RegExp("\\b"+k).test(ail.toLowerCase()));
-  if(lead >= 0) return { cls:"dept", group:ail, sort:[0, lead, ail.toLowerCase()] };
-  return { cls:"dept", group:ail, sort:[5, 0, ail.toLowerCase()] };
+  if(lead >= 0) return { cls:"dept", group, sort:[0, lead, ail.toLowerCase()] };
+  return { cls:"dept", group, sort:[5, 0, ail.toLowerCase()] };
 }
 function groupResults(){
   // attach classification
@@ -498,7 +583,19 @@ $("#clearCache").addEventListener("click", ()=>{
   const pref = store.n+"::";
   for(const k of Object.keys(cache)) if(k.startsWith(pref)) delete cache[k];
   saveJSON(LS_CACHE, cache);
+  // also re-fetch the store's walking route, in case the store was remodeled
+  const maps = loadJSON(LS_MAP, {});
+  delete maps[store.n];
+  saveJSON(LS_MAP, maps);
+  loadAisleMap(store.n);
   doLookup();
+});
+$("#orderToggle").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-ord]"); if(!b) return;
+  orderMode = b.dataset.ord;
+  saveJSON(LS_ORD, orderMode);
+  updateOrderUI();
+  if(lastResults.length){ renderResults(); renderCopy(); }
 });
 $("#copyBtn").addEventListener("click", async ()=>{
   const text = buildCopy(copyFmt);
