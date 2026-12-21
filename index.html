@@ -141,7 +141,7 @@
     <p class="note">Tip: in Apple Notes, paste into a new note, then select all and tap the checklist button to turn each line into a checkbox you can tick off as you shop.</p>
   </div>
 
-  <p class="note"><b>Tops and Target:</b> tap <b>Find ↗</b> to open the item on the store's own site, then <b>Set aisle</b> to save what it shows (at Tops, choose <b>In-Store</b> and Orchard Park first). Each item only needs this once per device.</p>
+  <p class="note"><b>Tops and Target:</b> tap <b>Find ↗</b> to open the item on the store's own site, then <b>Set aisle</b> to save what it shows (at Tops, choose <b>In-Store</b> and 3201 Southwestern Blvd first). Each item only needs this once per device.</p>
   <p class="note"><b>Wegmans:</b> aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
 </div>
 
@@ -159,7 +159,7 @@ const STORES = [{"n":154,"name":"Norwalk","city":"Norwalk","st":"CT","zip":"0685
 // remembered. `find` opens the store's own search page for an item. Their site
 // terms prohibit automated access, so don't fetch from them here.
 STORES.unshift(
-  {n:"tops-orchard-park", chain:"Tops", name:"Orchard Park", city:"Orchard Park", st:"NY", zip:"14127",
+  {n:"tops-orchard-park", chain:"Tops", name:"Southwestern Blvd", city:"Orchard Park", st:"NY", zip:"14127",
    find:"https://shop.topsmarkets.com/store/tops-markets/s?k="},
   {n:"target-orchard-park", chain:"Target", name:"Orchard Park", city:"Orchard Park", st:"NY", zip:"14127",
    find:"https://www.target.com/s?facetedValue=56dj5Z5zkty&searchTerm="}   // facet = "Shop in store"

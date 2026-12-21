@@ -31,9 +31,9 @@ No accounts, no server, no installs — it's one HTML file (`index.html`).
 
 These two don't have a live lookup. You save each item's aisle once and it's remembered:
 
-1. Pick **Tops Orchard Park** or **Target Orchard Park** and look up your list.
+1. Pick **Tops Southwestern Blvd** or **Target Orchard Park** and look up your list.
 2. For anything under **Aisle not saved yet**, tap **Find ↗** to open that item on the
-   store's own site. At Tops, choose **In-Store** and the Orchard Park store the first time;
+   store's own site. At Tops, choose **In-Store** and the 3201 Southwestern Blvd store the first time;
    at Target, make sure Orchard Park is the selected store.
 3. Tap **Set aisle** and type what it shows (`4` at Tops, `G21` at Target, or `Produce`).
 
