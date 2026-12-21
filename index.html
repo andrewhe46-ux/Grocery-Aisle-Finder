@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Wegmans Aisle Finder</title>
+<title>Aisle Finder</title>
 <!-- iPhone "Add to Home Screen" web-app settings -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -61,7 +61,7 @@
   .editaisle{width:90px !important;display:inline;padding:4px 8px}
   .rowbtns{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
   .rowbtns button{white-space:nowrap}
-  .hidden{display:none}
+  .hidden{display:none !important}
   pre.copy{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--line);
     border-radius:8px;padding:12px;max-height:240px;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   .toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -75,23 +75,24 @@
   .status{font-size:13px;color:var(--muted);min-height:18px}
   .note{font-size:12px;color:var(--muted);margin-top:8px}
   a{color:var(--accent2)}
+  .findLink{ font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; color:var(--text); text-decoration:none; white-space:nowrap; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🛒 Wegmans Aisle Finder</h1>
+  <h1>🛒 Aisle Finder</h1>
   <p class="sub">Pick your store, paste your grocery list, and get it sorted in the order you'll walk the store — ready to copy into Apple Notes.
-    <br><span class="muted" style="font-size:11px">Build 2026-07-10 · iPhone-ready · sorts by your store's walking route (from the Wegmans store map)</span></p>
+    <br><span class="muted" style="font-size:11px">Build 2026-12-21 · iPhone-ready · Wegmans (live aisles) + Tops &amp; Target in Orchard Park (aisles you save)</span></p>
 
   <!-- STORE -->
   <div class="card" id="storeCard">
-    <label>Your Wegmans</label>
+    <label>Your store</label>
     <div id="storeSelected" class="row hidden">
       <span class="store-chip" id="storeChip"></span>
       <button class="ghost small" id="changeStore">Change store</button>
     </div>
     <div id="storePicker">
-      <input type="text" id="storeSearch" placeholder="Search by city, store name, or ZIP (e.g. Pittsford, Fairfax, 14618)" autocomplete="off">
+      <input type="text" id="storeSearch" placeholder="Search by store, city, or ZIP (e.g. Tops, Target, Pittsford, Fairfax, 14618)" autocomplete="off">
       <div class="picklist" id="storeList"></div>
     </div>
   </div>
@@ -140,7 +141,8 @@
     <p class="note">Tip: in Apple Notes, paste into a new note, then select all and tap the checklist button to turn each line into a checkbox you can tick off as you shop.</p>
   </div>
 
-  <p class="note">Aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
+  <p class="note"><b>Tops and Target:</b> tap <b>Find ↗</b> to open the item on the store's own site, then <b>Set aisle</b> to save what it shows (at Tops, choose <b>In-Store</b> and Orchard Park first). Each item only needs this once per device.</p>
+  <p class="note"><b>Wegmans:</b> aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
 </div>
 
 <script>
@@ -152,6 +154,18 @@ const ALGOLIA = {
   index: "products_v2"
 };
 const STORES = [{"n":154,"name":"Norwalk","city":"Norwalk","st":"CT","zip":"06854"},{"n":143,"name":"Wisconsin Ave","city":"Washington","st":"DC","zip":"20016"},{"n":119,"name":"Wilmington","city":"Wilmington","st":"DE","zip":"19807"},{"n":59,"name":"Burlington","city":"Burlington","st":"MA","zip":"01803"},{"n":124,"name":"Chestnut Hill","city":"Chestnut Hill","st":"MA","zip":"02467"},{"n":134,"name":"Medford","city":"Medford","st":"MA","zip":"02155"},{"n":58,"name":"Northborough","city":"Northborough","st":"MA","zip":"01532"},{"n":57,"name":"Westwood","city":"Westwood","st":"MA","zip":"02090"},{"n":53,"name":"Bel Air","city":"Abingdon","st":"MD","zip":"21009"},{"n":47,"name":"Columbia","city":"Columbia","st":"MD","zip":"21045"},{"n":54,"name":"Frederick","city":"Frederick","st":"MD","zip":"21701"},{"n":60,"name":"Crofton","city":"Gambrills","st":"MD","zip":"21054"},{"n":56,"name":"Germantown","city":"Germantown","st":"MD","zip":"20876"},{"n":14,"name":"Hunt Valley","city":"Hunt Valley","st":"MD","zip":"21030"},{"n":40,"name":"Woodmore","city":"Lanham","st":"MD","zip":"20706"},{"n":125,"name":"Owings Mills","city":"Owings Mills","st":"MD","zip":"21117"},{"n":148,"name":"Rockville","city":"Rockville","st":"MD","zip":"20852"},{"n":140,"name":"Chapel Hill","city":"Chapel Hill","st":"NC","zip":"27514"},{"n":139,"name":"West Cary","city":"Morrisville","st":"NC","zip":"27560"},{"n":108,"name":"Raleigh","city":"Raleigh","st":"NC","zip":"27609"},{"n":145,"name":"Wake Forest","city":"Wake Forest","st":"NC","zip":"27587"},{"n":96,"name":"Bridgewater","city":"Bridgewater","st":"NJ","zip":"08807"},{"n":10,"name":"Cherry Hill","city":"Cherry Hill","st":"NJ","zip":"08002"},{"n":95,"name":"Manalapan","city":"Englishtown","st":"NJ","zip":"07726"},{"n":105,"name":"Montvale","city":"Montvale","st":"NJ","zip":"07645"},{"n":8,"name":"Mt. Laurel","city":"Mt. Laurel","st":"NJ","zip":"08054"},{"n":9,"name":"Ocean","city":"Ocean","st":"NJ","zip":"07712"},{"n":128,"name":"Hanover","city":"Parsippany","st":"NJ","zip":"07054"},{"n":93,"name":"Princeton","city":"Princeton","st":"NJ","zip":"08540"},{"n":32,"name":"Woodbridge","city":"Woodbridge","st":"NJ","zip":"07095"},{"n":82,"name":"Alberta Dr.","city":"Amherst","st":"NY","zip":"14226"},{"n":86,"name":"Niagara Falls Blvd.","city":"Amherst","st":"NY","zip":"14228"},{"n":38,"name":"Auburn","city":"Auburn","st":"NY","zip":"13021"},{"n":65,"name":"Brockport","city":"Brockport","st":"NY","zip":"14420"},{"n":111,"name":"Brooklyn","city":"Brooklyn","st":"NY","zip":"11205"},{"n":84,"name":"McKinley","city":"Buffalo","st":"NY","zip":"14219"},{"n":91,"name":"Amherst St","city":"Buffalo","st":"NY","zip":"14207"},{"n":11,"name":"Canandaigua","city":"Canandaigua","st":"NY","zip":"14424"},{"n":33,"name":"Cicero","city":"Cicero","st":"NY","zip":"13039"},{"n":51,"name":"Corning","city":"Corning","st":"NY","zip":"14830"},{"n":80,"name":"Dick Rd.","city":"Depew","st":"NY","zip":"14043"},{"n":87,"name":"Losson Rd.","city":"Depew","st":"NY","zip":"14043"},{"n":4,"name":"Fairport","city":"East Rochester","st":"NY","zip":"14445"},{"n":37,"name":"James St.","city":"East Syracuse","st":"NY","zip":"13057"},{"n":70,"name":"Elmira","city":"Elmira","st":"NY","zip":"14901"},{"n":24,"name":"Perinton","city":"Fairport","st":"NY","zip":"14450"},{"n":30,"name":"Dewitt","city":"Fayetteville","st":"NY","zip":"13066"},{"n":26,"name":"Geneseo","city":"Geneseo","st":"NY","zip":"14454"},{"n":74,"name":"Geneva","city":"Geneva","st":"NY","zip":"14456"},{"n":141,"name":"Harrison","city":"Harrison","st":"NY","zip":"10604"},{"n":17,"name":"Hornell","city":"Hornell","st":"NY","zip":"14843"},{"n":71,"name":"Ithaca","city":"Ithaca","st":"NY","zip":"14850"},{"n":88,"name":"Jamestown","city":"Jamestown","st":"NY","zip":"14701"},{"n":73,"name":"Johnson City","city":"Johnson City","st":"NY","zip":"13790"},{"n":157,"name":"Lake Grove","city":"Lake Grove","st":"NY","zip":"11755"},{"n":1,"name":"John Glenn","city":"Liverpool","st":"NY","zip":"13090"},{"n":34,"name":"Taft Rd.","city":"Liverpool","st":"NY","zip":"13088"},{"n":35,"name":"Great Northern","city":"Liverpool","st":"NY","zip":"13090"},{"n":156,"name":"Astor Place","city":"New York","st":"NY","zip":"10003"},{"n":6,"name":"Newark","city":"Newark","st":"NY","zip":"14513"},{"n":92,"name":"Military Rd.","city":"Niagara Falls","st":"NY","zip":"14304"},{"n":63,"name":"Penfield","city":"Penfield","st":"NY","zip":"14526"},{"n":12,"name":"Ridgemont","city":"Rochester","st":"NY","zip":"14626"},{"n":13,"name":"Lyell Ave.","city":"Rochester","st":"NY","zip":"14606"},{"n":18,"name":"East Ave.","city":"Rochester","st":"NY","zip":"14610"},{"n":19,"name":"Ridge-Culver","city":"Rochester","st":"NY","zip":"14622"},{"n":20,"name":"Mt. Read","city":"Rochester","st":"NY","zip":"14616"},{"n":22,"name":"Calkins Rd.","city":"Rochester","st":"NY","zip":"14623"},{"n":25,"name":"Pittsford","city":"Rochester","st":"NY","zip":"14618"},{"n":62,"name":"Marketplace","city":"Rochester","st":"NY","zip":"14623"},{"n":64,"name":"Latta Rd.","city":"Rochester","st":"NY","zip":"14612"},{"n":67,"name":"Irondequoit","city":"Rochester","st":"NY","zip":"14617"},{"n":68,"name":"Chili Paul","city":"Rochester","st":"NY","zip":"14624"},{"n":31,"name":"Onondaga","city":"Syracuse","st":"NY","zip":"13219"},{"n":39,"name":"Fairmount","city":"Syracuse","st":"NY","zip":"13219"},{"n":3,"name":"Eastway","city":"Webster","st":"NY","zip":"14580"},{"n":66,"name":"Holt Rd.","city":"Webster","st":"NY","zip":"14580"},{"n":89,"name":"West Seneca","city":"West Seneca","st":"NY","zip":"14224"},{"n":83,"name":"Sheridan Dr.","city":"Williamsville","st":"NY","zip":"14221"},{"n":90,"name":"Transit Rd.","city":"Williamsville","st":"NY","zip":"14221"},{"n":79,"name":"Allentown","city":"Allentown","st":"PA","zip":"18104"},{"n":97,"name":"Bethlehem","city":"Bethlehem","st":"PA","zip":"18017"},{"n":43,"name":"Collegeville","city":"Collegeville","st":"PA","zip":"19426"},{"n":50,"name":"Downingtown","city":"Downingtown","st":"PA","zip":"19335"},{"n":94,"name":"Nazareth","city":"Easton","st":"PA","zip":"18045"},{"n":69,"name":"Erie West","city":"Erie","st":"PA","zip":"16506"},{"n":75,"name":"Erie Peach St.","city":"Erie","st":"PA","zip":"16509"},{"n":126,"name":"Concordville","city":"Glen Mills","st":"PA","zip":"19342"},{"n":48,"name":"King of Prussia","city":"King of Prussia","st":"PA","zip":"19406"},{"n":135,"name":"Lancaster","city":"Lancaster","st":"PA","zip":"17601"},{"n":46,"name":"Malvern","city":"Malvern","st":"PA","zip":"19355"},{"n":45,"name":"Harrisburg","city":"Mechanicsburg","st":"PA","zip":"17050"},{"n":104,"name":"Montgomeryville","city":"North Wales","st":"PA","zip":"19454"},{"n":76,"name":"Scranton","city":"Scranton","st":"PA","zip":"18508"},{"n":98,"name":"State College","city":"State College","st":"PA","zip":"16803"},{"n":36,"name":"Warrington","city":"Warrington","st":"PA","zip":"18976"},{"n":77,"name":"Wilkes-Barre","city":"Wilkes-Barre","st":"PA","zip":"18702"},{"n":78,"name":"Williamsport","city":"Williamsport","st":"PA","zip":"17701"},{"n":152,"name":"Yardley","city":"Yardley","st":"PA","zip":"19067"},{"n":49,"name":"Alexandria","city":"Alexandria","st":"VA","zip":"22315"},{"n":142,"name":"Carlyle","city":"Alexandria","st":"VA","zip":"22314"},{"n":133,"name":"Chantilly","city":"Chantilly","st":"VA","zip":"20151"},{"n":127,"name":"Charlottesville","city":"Charlottesville","st":"VA","zip":"22902"},{"n":16,"name":"Fairfax","city":"Fairfax","st":"VA","zip":"22030"},{"n":41,"name":"Fredericksburg","city":"Fredericksburg","st":"VA","zip":"22401"},{"n":42,"name":"Lake Manassas","city":"Gainesville","st":"VA","zip":"20155"},{"n":130,"name":"Short Pump","city":"Henrico","st":"VA","zip":"23233"},{"n":44,"name":"Leesburg","city":"Leesburg","st":"VA","zip":"20175"},{"n":129,"name":"Midlothian","city":"Midlothian","st":"VA","zip":"23113"},{"n":146,"name":"Reston","city":"Reston","st":"VA","zip":"20191"},{"n":7,"name":"Dulles","city":"Sterling","st":"VA","zip":"20166"},{"n":115,"name":"Tysons","city":"Tysons","st":"VA","zip":"22102"},{"n":120,"name":"Virginia Beach","city":"Virginia Beach","st":"VA","zip":"23462"},{"n":55,"name":"Potomac","city":"Woodbridge","st":"VA","zip":"22191"}];
+
+// Stores without a live lookup: the shopper saves each aisle once and it's
+// remembered. `find` opens the store's own search page for an item. Their site
+// terms prohibit automated access, so don't fetch from them here.
+STORES.unshift(
+  {n:"tops-orchard-park", chain:"Tops", name:"Orchard Park", city:"Orchard Park", st:"NY", zip:"14127",
+   find:"https://shop.topsmarkets.com/store/tops-markets/s?k="},
+  {n:"target-orchard-park", chain:"Target", name:"Orchard Park", city:"Orchard Park", st:"NY", zip:"14127",
+   find:"https://www.target.com/s?facetedValue=56dj5Z5zkty&searchTerm="}   // facet = "Shop in store"
+);
+const chainOf  = s => s.chain || "Wegmans";
+const isManual = s => !!(s && s.chain);
 
 //// ---- State -----------------------------------------------------------
 const LS_STORE = "waf_store";
@@ -177,19 +191,19 @@ function renderStoreList(q){
   let list = STORES;
   if(q){
     list = STORES.filter(s =>
-      (s.name+" "+s.city+" "+s.st+" "+s.zip).toLowerCase().includes(q));
+      (chainOf(s)+" "+s.name+" "+s.city+" "+s.st+" "+s.zip).toLowerCase().includes(q));
   }
   list = list.slice(0, 30);
   const el = $("#storeList");
   el.innerHTML = list.map(s =>
-    `<div class="pickitem" data-n="${s.n}"><b>${esc(s.name)}</b> — ${esc(s.city)}, ${s.st} <span class="muted">${s.zip}</span></div>`
+    `<div class="pickitem" data-n="${s.n}"><b>${esc(chainOf(s)+" "+s.name)}</b> — ${esc(s.city)}, ${s.st} <span class="muted">${s.zip}</span></div>`
   ).join("") || `<div class="pickitem muted">No stores match "${esc(q)}"</div>`;
 }
 function selectStore(n){
-  store = STORES.find(s => s.n === n);
+  store = STORES.find(s => String(s.n) === String(n));
   if(!store) return;
   saveJSON(LS_STORE, store);
-  $("#storeChip").textContent = `${store.name} — ${store.city}, ${store.st}`;
+  $("#storeChip").textContent = `${chainOf(store)} ${store.name} — ${store.city}, ${store.st}`;
   $("#storeSelected").classList.remove("hidden");
   $("#storePicker").classList.add("hidden");
   loadAisleMap(store.n);
@@ -210,6 +224,7 @@ function showPicker(){
 // perimeter departments -> numbered aisles -> registers). The labels match the
 // planogram "ail" values exactly, so we can sort the list in true walk order.
 async function loadAisleMap(n){
+  if(isManual(store)){ aisleMap = null; mapState = "none"; updateOrderUI(); return; }
   const all = loadJSON(LS_MAP, {});
   const hit = all[n];
   aisleMap = hit ? hit.map : null;
@@ -254,6 +269,11 @@ function updateOrderUI(){
   $("#orderToggle").querySelectorAll("button").forEach(b =>
     b.classList.toggle("active", b.dataset.ord === orderMode));
   const el = $("#routeStatus");
+  $("#orderToggle").classList.toggle("hidden", isManual(store));
+  if(isManual(store)){
+    el.textContent = `Sorted by aisle number, using the aisles you've saved for ${chainOf(store)} ${store.name}.`;
+    return;
+  }
   if(orderMode === "number"){
     el.textContent = "Sorted by aisle number (departments first).";
   }else if(mapState === "ok"){
@@ -328,9 +348,11 @@ async function doLookup(){
   const results = [];
   let done = 0;
   for(const rawItem of raw){
-    const term = normalize(rawItem);
+    // saved-aisle stores ignore quantities, so "2 ketchup" reuses "ketchup"
+    const term = normalize(isManual(store) ? searchTermOf(rawItem) : rawItem);
     const key = store.n + "::" + term;
     let entry = cache[key];
+    if(!entry && isManual(store)) entry = { hits:[], product:null, objectID:null, loc:null, manual:true };
     if(!entry){
       try{
         const hits = await algoliaSearch(searchTermOf(rawItem), 20);
@@ -354,16 +376,28 @@ async function doLookup(){
   saveJSON(LS_CACHE, cache);
   lastResults = results;
   $("#lookup").disabled = false;
-  $("#lookupStatus").textContent = `Done — ${raw.length} item${raw.length>1?"s":""}.`;
+  updateDoneStatus();
   renderResults();
   renderCopy();
 }
 
+function updateDoneStatus(){
+  const n = lastResults.length;
+  const need = isManual(store) ? lastResults.filter(r => !r.loc).length : 0;
+  $("#lookupStatus").textContent = `Done — ${n} item${n>1?"s":""}` + (need ? `, ${need} still need${need>1?"":"s"} an aisle.` : ".");
+}
+
 //// ---- Grouping / sorting ----------------------------------------------
 function classify(loc){
-  if(!loc || !loc.ail) return { cls:"none", group:"Not found / no location", sort:[9,0,""] };
+  if(!loc || !loc.ail) return { cls:"none", group: isManual(store) ? "Aisle not saved yet" : "Not found / no location", sort:[9,0,""] };
   const ail = loc.ail.trim();
   if(/see store associate/i.test(ail)) return { cls:"ask", group:"Ask in store", sort:[8,0,ail] };
+  // Target-style aisles: a letter block plus a number, e.g. "G21"
+  const block = isManual(store) && ail.match(/^([a-z])\s*(\d+)$/i);
+  if(block){
+    const label = block[1].toUpperCase() + block[2];
+    return { cls:"aisle", group:"Aisle "+label, sort:[1, label.charCodeAt(0)*1000 + parseInt(block[2],10), ""] };
+  }
   const m = ail.match(/^(\d+)\s*([a-z]?)/i);
   const cls = m ? "aisle" : "dept";
   const group = m ? "Aisle "+ail : ail;
@@ -412,7 +446,7 @@ function groupResults(){
 //// ---- Render ----------------------------------------------------------
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function aisleBadge(c, loc){
-  if(c.cls==="aisle") return `Aisle ${esc(loc.ail)}`;
+  if(c.cls==="aisle") return esc(c.group);
   if(c.cls==="dept")  return esc(loc.ail);
   if(c.cls==="ask")   return "Ask";
   return "—";
@@ -457,11 +491,13 @@ function renderResults(){
         `<span class="badge ${badgeCls}">${aisleBadge(c, r.loc)}</span>`+
         `<div class="item-main">`+
           `<div class="item-term">${esc(r.raw)}</div>`+
-          `<div class="item-sub">${detailLine(r) || (r.product?"":"no match found")}</div>`+
+          `<div class="item-sub">${detailLine(r) || (r.product||r.loc?"":(isManual(store)?"aisle not saved yet":"no match found"))}</div>`+
           (matchSel?`<div class="item-sub">${matchSel}</div>`:"")+
         `</div>`+
         `<div class="rowbtns">`+
-          `<button class="ghost small searchBtn" data-key="${esc(r.key)}" title="Search Wegmans for a different product">Search…</button>`+
+          (isManual(store)
+            ? `<a class="findLink" href="${esc(store.find + encodeURIComponent(searchTermOf(r.raw)))}" target="_blank" rel="noopener noreferrer" title="Open this item on the ${esc(chainOf(store))} site">Find ↗</a>`
+            : `<button class="ghost small searchBtn" data-key="${esc(r.key)}" title="Search Wegmans for a different product">Search…</button>`)+
           `<button class="ghost small editBtn" data-key="${esc(r.key)}" title="Type the aisle by hand">Set aisle</button>`+
         `</div>`;
       gd.appendChild(row);
@@ -528,20 +564,24 @@ function onEditAisle(key, btn){
   const r = lastResults.find(x=>x.key===key);
   if(!r) return;
   const cur = r.loc ? r.loc.ail : "";
-  const val = prompt(`Aisle for "${r.raw}" at ${store.name}?\n(e.g. 11A, or a department like Produce)`, cur);
+  const val = prompt(`Aisle for "${r.raw}" at ${chainOf(store)} ${store.name}?\n(e.g. ${store.chain==="Target" ? "G21" : store.chain ? "4" : "11A"}, or a department like Produce)`, cur);
   if(val===null) return;
-  const v = val.trim();
-  r.loc = v ? { ail:v, sd:"", scn:"", shf:"" } : null;
-  r.manual = true;
+  const v = val.trim().replace(/^aisle\s+/i, "");
+  // the same item can be on the list twice ("ketchup", "2 ketchup"): update both
+  for(const x of lastResults) if(x.key===key){
+    x.loc = v ? { ail:v, sd:"", scn:"", shf:"" } : null;
+    x.manual = true;
+  }
   cache[key] = { hits:r.hits||[], product:r.product||null, objectID:r.objectID||null, loc:r.loc, manual:true };
   saveJSON(LS_CACHE, cache);
+  if(isManual(store)) updateDoneStatus();
   renderResults(); renderCopy();
 }
 
 //// ---- Copy text -------------------------------------------------------
 function buildCopy(fmt){
   const groups = groupResults();
-  const header = `Wegmans ${store.name} (${store.city}, ${store.st})`;
+  const header = `${chainOf(store)} ${store.name} (${store.city}, ${store.st})`;
   if(fmt==="grouped"){
     let lines = [header, ""];
     for(const g of groups){
@@ -555,7 +595,7 @@ function buildCopy(fmt){
   for(const g of groups){
     for(const it of g.items){
       const tag = g.cls==="aisle" ? g.label.replace(/^Aisle\s*/,"Aisle ")
-                : g.cls==="none" ? "not found"
+                : g.cls==="none" ? (isManual(store) ? "aisle?" : "not found")
                 : g.label;
       lines.push(`${it.raw} (${tag})`);
     }
@@ -572,14 +612,16 @@ function renderCopy(){
 $("#storeSearch").addEventListener("input", e=>renderStoreList(e.target.value));
 $("#storeList").addEventListener("click", e=>{
   const it = e.target.closest(".pickitem"); if(!it || !it.dataset.n) return;
-  selectStore(parseInt(it.dataset.n,10));
+  selectStore(it.dataset.n);
 });
 $("#changeStore").addEventListener("click", showPicker);
 $("#lookup").addEventListener("click", doLookup);
 $("#clearList").addEventListener("click", ()=>{ $("#list").value=""; $("#list").focus(); });
 $("#clearCache").addEventListener("click", ()=>{
   if(!store) return;
-  if(!confirm("Forget saved aisles for "+store.name+" and look up fresh?")) return;
+  if(!confirm(isManual(store)
+    ? `Erase every aisle you've saved for ${chainOf(store)} ${store.name}? You'd have to enter them again.`
+    : "Forget saved aisles for "+store.name+" and look up fresh?")) return;
   const pref = store.n+"::";
   for(const k of Object.keys(cache)) if(k.startsWith(pref)) delete cache[k];
   saveJSON(LS_CACHE, cache);

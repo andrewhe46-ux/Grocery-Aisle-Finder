@@ -1,8 +1,11 @@
-# Wegmans Aisle Finder
+# Aisle Finder
 
 A single, zero-install web page that takes your grocery list and sorts it into the
 **order you'll walk your Wegmans** — using the store's own map — then gives you
 copy-ready text to paste into **Apple Notes**.
+
+Also supports **Tops** and **Target** in Orchard Park, using aisles you save yourself
+(see below).
 
 No accounts, no server, no installs — it's one HTML file (`index.html`).
 
@@ -23,6 +26,23 @@ No accounts, no server, no installs — it's one HTML file (`index.html`).
    - **Checklist** format = one item per line in aisle order — in Notes, select all and
      tap the checklist button to turn each line into a checkbox to tick off as you shop.
    - **Grouped** format = aisle headings with items listed under each.
+
+## Tops and Target (Orchard Park)
+
+These two don't have a live lookup. You save each item's aisle once and it's remembered:
+
+1. Pick **Tops Orchard Park** or **Target Orchard Park** and look up your list.
+2. For anything under **Aisle not saved yet**, tap **Find ↗** to open that item on the
+   store's own site. At Tops, choose **In-Store** and the Orchard Park store the first time;
+   at Target, make sure Orchard Park is the selected store.
+3. Tap **Set aisle** and type what it shows (`4` at Tops, `G21` at Target, or `Produce`).
+
+Lists sort by aisle number, since there's no walking-route map for these stores.
+**Reset saved aisles** erases what you've entered for that store. Saved aisles stay on the
+device and browser where you entered them.
+
+Why not automatic? Both sites' terms prohibit automated collection (checked 2026-12-21), so
+the page only links to them and never fetches from them.
 
 ## Use on your iPhone (Home Screen app)
 
