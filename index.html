@@ -58,6 +58,8 @@
   .item-term{font-weight:600}
   .item-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .item-sub select{display:inline;width:auto;max-width:100%;padding:2px 6px;font-size:12px;margin-top:2px}
+  .stock{font-size:12px;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .stock-tag{background:var(--warn);color:#1a1e26;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
   .editaisle{width:90px !important;display:inline;padding:4px 8px}
   .rowbtns{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
   .rowbtns button{white-space:nowrap}
@@ -82,7 +84,7 @@
 <div class="wrap">
   <h1>🛒 Aisle Finder</h1>
   <p class="sub">Pick your store, paste your grocery list, and get it sorted in the order you'll walk the store — ready to copy into Apple Notes.
-    <br><span class="muted" style="font-size:11px">Build 2026-12-21 · iPhone-ready · Wegmans (live aisles) + Tops &amp; Target in Orchard Park (aisles you save)</span></p>
+    <br><span class="muted" style="font-size:11px">Build 2026-12-28 · iPhone-ready · Wegmans (live aisles) + Tops &amp; Target in Orchard Park (aisles you save)</span></p>
 
   <!-- STORE -->
   <div class="card" id="storeCard">
@@ -142,7 +144,7 @@
   </div>
 
   <p class="note"><b>Tops and Target:</b> tap <b>Find ↗</b> to open the item on the store's own site, then <b>Set aisle</b> to save what it shows (at Tops, choose <b>In-Store</b> and 3201 Southwestern Blvd first). Each item only needs this once per device.</p>
-  <p class="note"><b>Wegmans:</b> aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved.</p>
+  <p class="note"><b>Wegmans:</b> aisle data comes live from Wegmans and is specific to your selected store. <b>Walking route</b> order follows your store's own map — the sequence you'd naturally walk it (entrance → produce → the perimeter departments → the numbered aisles → registers) — so the top of the list is the first thing you reach. Perishables (produce, dairy, deli, bakery) show as a department rather than a numbered aisle. If an item's match is wrong, use the dropdown on its row to pick the right product, hit <b>Search…</b> to look it up by a different name (e.g. "chocolate morsels" instead of "chocolate chips"), or <b>Set aisle</b> by hand — your corrections are saved. <b>May not be available</b> is Wegmans' own flag for your store, checked on each lookup; an item without it can still be sold out on the shelf.</p>
 </div>
 
 <script>
@@ -179,6 +181,8 @@ let lastResults = [];               // array of result objects for current looku
 let copyFmt = "checklist";
 let orderMode = loadJSON(LS_ORD, "route");
 let aisleMap = null;                // selected store's aislePositionMapping (label -> walk position)
+let stockInfo = {};                 // "<storeN>::<objectID>" -> {ok, cat, brand}; never saved, so it can't go stale
+let stockFailed = false;            // true when the last availability check didn't go through
 let mapState = "none";              // none | loading | ok | fail
 
 function loadJSON(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
@@ -301,8 +305,11 @@ async function algoliaSearch(term, hitsPerPage){
   const params = {
     query: term,
     hitsPerPage: hitsPerPage || 12,
-    attributesToRetrieve: ["objectID","productName","planogram","availableStores","soldAtStores","packSize"]
+    attributesToRetrieve: ["objectID","productName","planogram","availableStores","soldAtStores","packSize","categoryNodes","consumerBrandName"]
   };
+  return algoliaQuery(params);
+}
+async function algoliaQuery(params){
   // No custom headers + text/plain body => simple CORS request, no preflight.
   const url = `${ALGOLIA.host}/1/indexes/${ALGOLIA.index}/query`
     + `?x-algolia-application-id=${ALGOLIA.appId}&x-algolia-api-key=${ALGOLIA.apiKey}`;
@@ -321,19 +328,72 @@ function availableAt(hit, n){
   const a = hit.availableStores || hit.soldAtStores || [];
   return a.includes(n);
 }
+function soldAt(hit, n){
+  return (hit.soldAtStores || []).includes(n) || availableAt(hit, n);
+}
+
+//// ---- Availability ----------------------------------------------------
+// A store that's in soldAtStores but missing from availableStores is what
+// wegmans.com labels "May not be available" (compared 2026-12-28).
+function noteStock(hits, n){
+  for(const h of hits){
+    const c = h.categoryNodes || {};
+    stockInfo[n+"::"+h.objectID] = { ok: availableAt(h,n), cat: c.lvl2 || c.lvl1 || "", brand: h.consumerBrandName || "" };
+  }
+}
+// saved lookups keep their product and aisle, but availability is always re-read
+async function refreshStock(ids, n){
+  for(let i=0; i<ids.length; i+=100){
+    const part = ids.slice(i, i+100);
+    const hits = await algoliaQuery({
+      query: "", hitsPerPage: part.length,
+      filters: part.map(id => `objectID:"${id}"`).join(" OR "),
+      attributesToRetrieve: ["objectID","availableStores","soldAtStores","categoryNodes","consumerBrandName"]
+    });
+    for(const id of part) stockInfo[n+"::"+id] = { ok:false, cat:"", brand:"" };   // dropped from the catalog
+    noteStock(hits, n);
+  }
+}
+function stockOf(id){ return (store && id && stockInfo[store.n+"::"+id]) || null; }
+function isUnavailable(id){ const s = stockOf(id); return !!s && !s.ok; }
+// best-ranked match of the same kind (same Wegmans category) that is available
+function alternativeFor(r){
+  const cur = stockOf(r.objectID);
+  if(!cur || !cur.cat) return null;
+  return (r.hits||[]).find(h => {
+    const s = stockOf(h.objectID);
+    return h.objectID !== r.objectID && s && s.ok && s.cat === cur.cat && !isPrepared(h.loc);
+  }) || null;
+}
+// a brand-specific search ("lactaid eggnog") often returns nothing else to
+// suggest, so search again without the brand and keep the first fit
+async function findAlternative(r, term, n){
+  if(!isUnavailable(r.objectID) || alternativeFor(r)) return;
+  const brand = normalize(stockOf(r.objectID).brand).split(" ");
+  const rest = normalize(term).split(" ").filter(w => !brand.includes(w)).join(" ");
+  if(!rest || rest === normalize(term)) return;
+  try{
+    const hits = await algoliaSearch(rest, 20);
+    noteStock(hits, n);
+    const alt = alternativeFor({ objectID:r.objectID,
+      hits: hits.map(h => ({ objectID:h.objectID, productName:h.productName, loc:locFor(h,n) })) });
+    if(alt) r.hits.push(alt);
+  }catch(e){}   // the warning still shows, just without a suggestion
+}
 // products in the Prepared Foods department (hot bar, sushi, deli salads, etc.)
 // are grab-and-go, not aisle items — don't auto-match the list to them.
 function isPrepared(loc){
   return !!(loc && loc.ail && /prepared\s*foods/i.test(loc.ail));
 }
 // choose the best candidate for this store: prefer Algolia's top hit that's
-// actually carried at the selected store, skipping Prepared Foods unless it's
+// sold at the selected store (even if it may be out right now, so the shopper
+// gets a warning instead of a silent swap), skipping Prepared Foods unless it's
 // the only thing available. (Don't otherwise bias by aisle type — that wrongly
 // demotes produce/dairy staples below oddly-specific packaged items.)
 function pickHit(hits, n){
   if(!hits.length) return null;
-  const avail = hits.filter(h => availableAt(h,n));
-  const pool = avail.length ? avail : hits;
+  const sold = hits.filter(h => soldAt(h,n));
+  const pool = sold.length ? sold : hits;
   const notPrep = pool.filter(h => !isPrepared(locFor(h,n)));
   return notPrep[0] || pool[0];
 }
@@ -346,16 +406,23 @@ async function doLookup(){
   $("#lookupStatus").textContent = "Looking up aisles…";
   $("#lookup").disabled = true;
   const results = [];
+  const recheck = new Set();        // products from saved lookups
+  stockInfo = {}; stockFailed = false;
   let done = 0;
   for(const rawItem of raw){
     // saved-aisle stores ignore quantities, so "2 ketchup" reuses "ketchup"
     const term = normalize(isManual(store) ? searchTermOf(rawItem) : rawItem);
     const key = store.n + "::" + term;
     let entry = cache[key];
+    if(entry && !isManual(store)){
+      for(const h of entry.hits||[]) recheck.add(h.objectID);
+      if(entry.objectID) recheck.add(entry.objectID);
+    }
     if(!entry && isManual(store)) entry = { hits:[], product:null, objectID:null, loc:null, manual:true };
     if(!entry){
       try{
         const hits = await algoliaSearch(searchTermOf(rawItem), 20);
+        noteStock(hits, store.n);
         const pick = pickHit(hits, store.n);
         entry = {
           hits: hits.map(h => ({ objectID:h.objectID, productName:h.productName, loc:locFor(h,store.n) })),
@@ -373,6 +440,10 @@ async function doLookup(){
     done++;
     $("#lookupStatus").textContent = `Looking up aisles… ${done}/${raw.length}`;
   }
+  if(recheck.size){
+    try{ await refreshStock([...recheck], store.n); }catch(e){ stockFailed = true; }
+  }
+  if(!isManual(store)) for(const r of results) await findAlternative(r, searchTermOf(r.raw), store.n);
   saveJSON(LS_CACHE, cache);
   lastResults = results;
   $("#lookup").disabled = false;
@@ -384,7 +455,10 @@ async function doLookup(){
 function updateDoneStatus(){
   const n = lastResults.length;
   const need = isManual(store) ? lastResults.filter(r => !r.loc).length : 0;
-  $("#lookupStatus").textContent = `Done — ${n} item${n>1?"s":""}` + (need ? `, ${need} still need${need>1?"":"s"} an aisle.` : ".");
+  const out = lastResults.filter(r => isUnavailable(r.objectID)).length;
+  $("#lookupStatus").textContent = `Done — ${n} item${n>1?"s":""}`
+    + (need ? `, ${need} still need${need>1?"":"s"} an aisle.` : out ? `, ${out} may not be available.` : ".")
+    + (stockFailed ? " Couldn't check availability for some items." : "");
 }
 
 //// ---- Grouping / sorting ----------------------------------------------
@@ -465,6 +539,15 @@ function detailLine(r){
   if(r.error) parts.push('<span style="color:var(--bad)">lookup failed: '+esc(r.error)+"</span>");
   return parts.join(" · ");
 }
+function stockLine(r){
+  if(!isUnavailable(r.objectID)) return "";
+  const alt = alternativeFor(r);
+  return `<div class="stock"><span class="stock-tag">May not be available</span>`+
+    (alt ? `<span>Try ${esc(alt.productName)} — ${esc(optLabel(alt.loc))}</span>`+
+           `<button class="ghost small altBtn" data-key="${esc(r.key)}" data-id="${esc(alt.objectID)}">Use this</button>`
+         : `<span class="muted">No similar item found. Try Search…</span>`)+
+    `</div>`;
+}
 function renderResults(){
   const groups = groupResults();
   const host = $("#results");
@@ -484,7 +567,7 @@ function renderResults(){
         matchSel = `<select data-key="${esc(r.key)}" class="matchSel" title="Pick the right product">`+
           r.hits.map(h=>{
             const seld = (h.objectID===r.objectID)?" selected":"";
-            return `<option value="${esc(h.objectID)}"${seld}>${esc(h.productName)} — ${esc(optLabel(h.loc))}</option>`;
+            return `<option value="${esc(h.objectID)}"${seld}>${esc(h.productName)} — ${esc(optLabel(h.loc))}${isUnavailable(h.objectID)?" (may not be available)":""}</option>`;
           }).join("")+`</select>`;
       }
       row.innerHTML =
@@ -492,6 +575,7 @@ function renderResults(){
         `<div class="item-main">`+
           `<div class="item-term">${esc(r.raw)}</div>`+
           `<div class="item-sub">${detailLine(r) || (r.product||r.loc?"":(isManual(store)?"aisle not saved yet":"no match found"))}</div>`+
+          stockLine(r)+
           (matchSel?`<div class="item-sub">${matchSel}</div>`:"")+
         `</div>`+
         `<div class="rowbtns">`+
@@ -509,6 +593,9 @@ function renderResults(){
   host.querySelectorAll(".matchSel").forEach(sel=>{
     sel.addEventListener("change", e=>onPickMatch(e.target.dataset.key, e.target.value));
   });
+  host.querySelectorAll(".altBtn").forEach(b=>{
+    b.addEventListener("click", ()=>onPickMatch(b.dataset.key, b.dataset.id));
+  });
   host.querySelectorAll(".searchBtn").forEach(b=>{
     b.addEventListener("click", e=>onSearchProduct(e.target.dataset.key));
   });
@@ -519,7 +606,7 @@ function renderResults(){
 // short label for a candidate's location, used in the match dropdown
 function optLabel(loc){
   if(!loc || !loc.ail) return "no aisle";
-  return /\d/.test(loc.ail) ? ("Aisle "+loc.ail) : loc.ail;
+  return /^\d/.test(loc.ail) ? ("Aisle "+loc.ail) : loc.ail;
 }
 // re-search Wegmans for this row with a more specific term (e.g. "chocolate
 // morsels" instead of "chocolate chips"), then repopulate its candidate list.
@@ -535,6 +622,7 @@ async function onSearchProduct(key){
   $("#lookupStatus").textContent = `Searching "${term}"…`;
   try{
     const hits = await algoliaSearch(term, 16);
+    noteStock(hits, store.n);
     const mapped = hits.map(h => ({ objectID:h.objectID, productName:h.productName, loc:locFor(h,store.n) }));
     const pick = pickHit(hits, store.n);
     r.hits = mapped;
@@ -542,6 +630,7 @@ async function onSearchProduct(key){
     r.objectID = pick ? pick.objectID : null;
     r.loc = pick ? locFor(pick, store.n) : null;
     r.manual = false;
+    await findAlternative(r, term, store.n);
     cache[r.key] = { hits:r.hits, product:r.product, objectID:r.objectID, loc:r.loc, manual:false };
     saveJSON(LS_CACHE, cache);
     $("#lookupStatus").textContent = mapped.length ? `Found ${mapped.length} match${mapped.length>1?"es":""} for "${term}".` : `No matches for "${term}".`;
@@ -558,6 +647,7 @@ function onPickMatch(key, objectID){
   r.product = h.productName; r.objectID = h.objectID; r.loc = h.loc; r.manual = false;
   cache[key] = { hits:r.hits, product:r.product, objectID:r.objectID, loc:r.loc, manual:false };
   saveJSON(LS_CACHE, cache);
+  updateDoneStatus();
   renderResults(); renderCopy();
 }
 function onEditAisle(key, btn){
@@ -579,13 +669,18 @@ function onEditAisle(key, btn){
 }
 
 //// ---- Copy text -------------------------------------------------------
+function stockNote(r){
+  if(!isUnavailable(r.objectID)) return "";
+  const alt = alternativeFor(r);
+  return " [may not be available" + (alt ? `; try ${alt.productName}, ${optLabel(alt.loc)}` : "") + "]";
+}
 function buildCopy(fmt){
   const groups = groupResults();
   const header = `${chainOf(store)} ${store.name} (${store.city}, ${store.st})`;
   if(fmt==="grouped"){
     let lines = [header, ""];
     for(const g of groups){
-      const names = g.items.map(it=>it.raw).join(", ");
+      const names = g.items.map(it=>it.raw+stockNote(it)).join(", ");
       lines.push(`${g.label}: ${names}`);
     }
     return lines.join("\n");
@@ -597,7 +692,7 @@ function buildCopy(fmt){
       const tag = g.cls==="aisle" ? g.label.replace(/^Aisle\s*/,"Aisle ")
                 : g.cls==="none" ? (isManual(store) ? "aisle?" : "not found")
                 : g.label;
-      lines.push(`${it.raw} (${tag})`);
+      lines.push(`${it.raw} (${tag})${stockNote(it)}`);
     }
   }
   return lines.join("\n");

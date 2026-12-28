@@ -72,6 +72,18 @@ hosting it exposes nothing sensitive.
 3. Launch it from the new icon — it opens full-screen. Pick your store once (it's remembered),
    build your list, **Copy to clipboard**, then paste into Apple Notes.
 
+## Out-of-stock warnings (Wegmans only)
+
+If Wegmans flags a product at your store, its row shows **May not be available**, usually with
+a similar product that is available. Tap **Use this** to switch to it. The warning and the
+suggestion are included in the text you copy to Apple Notes.
+
+- It's the same flag wegmans.com shows (compared for five West Seneca items on 2026-12-28).
+  In the data, the store is in a product's `soldAtStores` but not its `availableStores`.
+- It's re-read on every lookup, even for saved items. If that check fails, the status line says so.
+- It isn't a shelf count, so an item with no warning can still be sold out.
+- Tops and Target have no automatic check; use **Find ↗** to look on their sites.
+
 ## Fixing a wrong match
 
 Searches use Wegmans' own product search, so a generic word can occasionally match an
